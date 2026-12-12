@@ -83,19 +83,8 @@
 
     .field input:focus { border-color: #9db9f4; box-shadow: 0 0 0 3px rgba(37, 99, 235, .08); }
     .field small { color: #8490a2; font-size: 10px; }
-    .terms {
-      margin: 20px 0 13px;
-      padding: 14px;
-      border: 1px solid #dce7fb;
-      border-radius: 14px;
-      background: #f5f8ff;
-    }
-
-    .terms strong { display: block; margin-bottom: 6px; color: #294d8d; font-size: 11px; }
-    .terms p { margin: 0; color: #51617a; font-size: 11px; line-height: 1.6; }
-    .terms a { color: #245bc7; font-weight: 680; text-decoration: underline; text-underline-offset: 2px; }
-    .consent { display: flex; align-items: flex-start; gap: 9px; margin: 13px 0 18px; color: #536176; font-size: 10px; line-height: 1.5; }
-    .consent input { width: 15px; height: 15px; flex: 0 0 15px; margin: 1px 0 0; accent-color: var(--blue); }
+    .consent { display: flex; align-items: flex-start; gap: 9px; margin: 18px 0 18px; color: #536176; font-size: 11px; line-height: 1.5; }
+    .consent input { width: 15px; height: 15px; flex: 0 0 15px; margin: 2px 0 0; accent-color: var(--blue); }
     .submit {
       width: 100%;
       height: 45px;
@@ -109,7 +98,6 @@
     }
 
     .submit:hover { background: #174fc6; }
-    .demo-note { margin: 13px 0 0; color: #8792a3; font-size: 10px; line-height: 1.6; text-align: center; }
     .message { display: none; margin-top: 15px; padding: 13px; border-radius: 12px; background: #edf8f1; color: #246842; font-size: 11px; line-height: 1.55; }
     .message.visible { display: block; }
     .back { display: block; margin-top: 20px; color: #65738a; font-size: 11px; text-align: center; }
@@ -123,7 +111,6 @@
       .photo-row { gap: 12px; }
       .photo { width: 66px; height: 66px; flex-basis: 66px; border-radius: 20px; }
       .field input { font-size: 16px; }
-      .terms { padding: 12px; }
       .consent { font-size: 11px; }
       h1 { font-size: 26px; }
     }
@@ -166,22 +153,15 @@
       <div class="field">
         <label for="password">Heslo</label>
         <input id="password" name="password" type="password" minlength="6" autocomplete="new-password" placeholder="Alespoň 6 znaků" required>
-        <small>Heslo se odešle serveru při registraci a uloží se jako odvozený hash, ne do cookies.</small>
-      </div>
-
-      <div class="terms">
-        <strong>Důležité o soukromí</strong>
-        <p>Zprávy nejsou end-to-end šifrované. Administrátoři mohou podle pravidel služby prohlížet obsah chatů; každé prohlédnutí se zaznamená do auditu.</p>
       </div>
 
       <label class="consent" for="terms-accept">
         <input id="terms-accept" name="terms" type="checkbox" required>
-        <span>Rozumím, že nový účet musí před posíláním zpráv schválit administrátor, a souhlasím s uvedenými pravidly přístupu ke zprávám.</span>
+        <span>Rozumím, že nový účet musí před posíláním zpráv schválit administrátor.</span>
       </label>
 
       <button class="submit" type="submit">Odeslat žádost o účet</button>
       <div class="message" id="form-message" role="status"></div>
-      <p class="demo-note">Vývojová verze · přístupy administrátorů se zaznamenávají do auditu</p>
     </form>
 
     <a class="back" href="./app.html">Zpět do aplikace</a>
