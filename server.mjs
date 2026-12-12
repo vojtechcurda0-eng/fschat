@@ -7,10 +7,13 @@ const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const ROOT_DIR = process.cwd();
 const DATA_DIR = path.join(ROOT_DIR, "data");
-const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
 const DB_FILE = path.join(DATA_DIR, "fschat-db.json");
 
-fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+const JSONBIN_BIN_ID = (process.env.JSONBIN_BIN_ID || "").trim();
+const JSONBIN_API_KEY = (process.env.JSONBIN_API_KEY || "").trim();
+const USE_REMOTE_DB = Boolean(JSONBIN_BIN_ID && JSONBIN_API_KEY);
+
+fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const SETUP_KEY =
   process.env.FSCHAT_SETUP_KEY ||
@@ -62,25 +65,79 @@ app.get("/api/events", (req, res) => {
   });
 });
 
-// --- DATABÁZE A POMOCNÉ FUNKCE ---
-function loadDb() {
-  if (!fs.existsSync(DB_FILE)) {
-    const initial = {
-      users: [],
-      messages: [],
-      auditLogs: [],
-      sessions: {}
-    };
-    fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2), "utf8");
-    return initial;
+// --- DATABÁZE (PAMĚŤ + JSONBIN.IO / LOKÁLNÍ ZÁLOHA) ---
+let memoryDb = {
+  users: [],
+  messages: [],
+  auditLogs: [],
+  sessions: {}
+};
+
+let saveQueue = Promise.resolve();
+
+async function initDb() {
+  if (USE_REMOTE_DB) {
+    try {
+      const res = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}/latest`, {
+        headers: { "X-Master-Key": JSONBIN_API_KEY }
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const record = json.record || {};
+        memoryDb = {
+          users: Array.isArray(record.users) ? record.users : [],
+          messages: Array.isArray(record.messages) ? record.messages : [],
+          auditLogs: Array.isArray(record.auditLogs) ? record.auditLogs : [],
+          sessions: record.sessions && typeof record.sessions === "object" ? record.sessions : {}
+        };
+        console.log("Databáze úspěšně načtena z JSONBin.io");
+        return;
+      }
+      console.error("Chyba načtení z JSONBin.io:", res.status);
+    } catch (err) {
+      console.error("Nelze se připojit k JSONBin.io:", err.message);
+    }
   }
-  return JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
+
+  if (fs.existsSync(DB_FILE)) {
+    memoryDb = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
+  } else {
+    fs.writeFileSync(DB_FILE, JSON.stringify(memoryDb, null, 2), "utf8");
+  }
+}
+
+function loadDb() {
+  return memoryDb;
 }
 
 function saveDb(db) {
-  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), "utf8");
+  memoryDb = db;
+  const snapshot = JSON.stringify(db);
+
+  saveQueue = saveQueue
+    .then(async () => {
+      if (USE_REMOTE_DB) {
+        const res = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Master-Key": JSONBIN_API_KEY
+          },
+          body: snapshot
+        });
+        if (!res.ok) {
+          console.error("Chyba zápisu do JSONBin.io:", res.status);
+        }
+      } else {
+        fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), "utf8");
+      }
+    })
+    .catch((err) => {
+      console.error("Chyba ukládání databáze:", err.message);
+    });
 }
 
+// --- POMOCNÉ FUNKCE ---
 function hashPassword(password, salt = crypto.randomBytes(16).toString("hex")) {
   const hash = crypto.scryptSync(password, salt, 64).toString("hex");
   return `${salt}:${hash}`;
@@ -117,18 +174,15 @@ function getCurrentUser(req, db) {
   return db.users.find((u) => u.id === userId) || null;
 }
 
-function saveAvatarFromDataUrl(dataUrl) {
+function validateAvatarDataUrl(dataUrl) {
   if (!dataUrl || typeof dataUrl !== "string") return null;
   const match = dataUrl.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
   if (!match) return null;
-  const ext = match[1] === "jpeg" ? "jpg" : match[1];
   const buffer = Buffer.from(match[2], "base64");
   if (buffer.length > 2 * 1024 * 1024) {
     throw new Error("Obrázek je větší než 2 MB.");
   }
-  const fileName = `${crypto.randomUUID()}.${ext}`;
-  fs.writeFileSync(path.join(UPLOADS_DIR, fileName), buffer);
-  return `/data/uploads/${fileName}`;
+  return dataUrl;
 }
 
 function publicUser(user) {
@@ -217,7 +271,7 @@ app.post("/api/signup", (req, res) => {
 
   let avatarUrl = null;
   try {
-    avatarUrl = saveAvatarFromDataUrl(avatarDataUrl);
+    avatarUrl = validateAvatarDataUrl(avatarDataUrl);
   } catch (err) {
     return res.status(400).json({ error: err.message });
   }
@@ -394,7 +448,7 @@ app.post("/api/admin/setup", (req, res) => {
 
   let avatarUrl = null;
   try {
-    avatarUrl = saveAvatarFromDataUrl(avatarDataUrl);
+    avatarUrl = validateAvatarDataUrl(avatarDataUrl);
   } catch (err) {
     return res.status(400).json({ error: err.message });
   }
@@ -495,9 +549,9 @@ app.get("/api/admin/review", (req, res) => {
   });
 });
 
-app.use("/data/uploads", express.static(UPLOADS_DIR));
 app.use(express.static(ROOT_DIR));
 
+await initDb();
 app.listen(PORT, () => {
-  console.log(`FSChat běží na http://localhost:${PORT}`);
+  console.log(`FSChat běží na http://localhost:${PORT} (${USE_REMOTE_DB ? "JSONBin.io" : "lokální JSON"})`);
 });
