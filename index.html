@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101812">
+  <meta name="description" content="FSChat je webový chat, ve kterém se lidé najdou podle uživatelského jména.">
+  <title>FSChat — chat podle jména</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101812;
+      --panel: #17231b;
+      --panel-light: #202e24;
+      --text: #f3f5ef;
+      --muted: #a3afa5;
+      --green: #b7f36b;
+      --line: rgba(235, 245, 232, .12);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      min-width: 320px;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 82% 36%, rgba(120, 183, 85, .12), transparent 36%),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .page { width: min(1120px, calc(100% - 48px)); margin: 0 auto; }
+
+    .topbar {
+      height: 88px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand { display: inline-flex; align-items: center; gap: 11px; font-size: 19px; font-weight: 750; letter-spacing: -.5px; }
+
+    .brand-mark {
+      width: 35px;
+      height: 35px;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      background: var(--green);
+      color: #172317;
+    }
+
+    .brand-mark svg { width: 21px; height: 21px; }
+    .brand span span { color: var(--green); }
+
+    nav { display: flex; align-items: center; gap: 34px; color: #c1cbc1; font-size: 13px; }
+    nav a:hover { color: var(--green); }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid rgba(183, 243, 107, .22);
+      border-radius: 999px;
+      padding: 9px 13px;
+      color: #d7edc4;
+      background: rgba(183, 243, 107, .06);
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px rgba(183, 243, 107, .7); }
+
+    .hero {
+      min-height: 650px;
+      display: grid;
+      grid-template-columns: 1.05fr .95fr;
+      align-items: center;
+      gap: 64px;
+      padding: 62px 0 76px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 23px;
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: 1.7px;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before { content: ""; width: 20px; height: 1px; background: var(--green); }
+
+    h1 {
+      max-width: 570px;
+      margin: 0;
+      font-size: clamp(44px, 5.6vw, 72px);
+      font-weight: 720;
+      letter-spacing: -4.7px;
+      line-height: 1.04;
+    }
+
+    h1 em { color: var(--green); font-style: normal; }
+
+    .intro {
+      max-width: 470px;
+      margin: 24px 0 29px;
+      color: #b0bbb1;
+      font-size: 16px;
+      line-height: 1.75;
+    }
+
+    .hero-note { display: flex; align-items: center; gap: 11px; color: #e1e8de; font-size: 13px; font-weight: 600; }
+    .note-icon { display: grid; width: 31px; height: 31px; place-items: center; border: 1px solid var(--line); border-radius: 10px; color: var(--green); }
+    .note-icon svg { width: 15px; height: 15px; }
+    .hero-note span:last-child { color: var(--muted); font-weight: 450; }
+
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 11px; margin: 0 0 24px; }
+    .action-link {
+      display: inline-flex;
+      min-height: 45px;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 0 17px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+    }
+    .action-link:hover { transform: translateY(-1px); }
+    .action-primary { background: #2563eb; color: #fff; box-shadow: 0 8px 18px rgba(37, 99, 235, .18); }
+    .action-primary:hover { background: #1d4ed8; box-shadow: 0 10px 22px rgba(37, 99, 235, .23); }
+    .action-secondary { border-color: #dce5f1; background: #fff; color: #34445a; }
+    .action-secondary:hover { background: #f5f8ff; }
+    .action-link svg { width: 15px; height: 15px; }
+
+    .preview-area { position: relative; display: grid; place-items: center; min-height: 500px; }
+    .preview-glow { position: absolute; width: 370px; height: 370px; border-radius: 50%; background: rgba(137, 199, 98, .13); filter: blur(80px); }
+    .preview-label { position: absolute; z-index: 2; top: 19px; right: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 9px 13px; color: #c6d1c5; background: rgba(16, 24, 18, .75); font-size: 11px; }
+
+    .phone {
+      position: relative;
+      z-index: 1;
+      width: 272px;
+      min-height: 480px;
+      overflow: hidden;
+      border: 1px solid rgba(240, 248, 237, .21);
+      border-radius: 37px;
+      background: #111a14;
+      box-shadow: 0 28px 90px rgba(0, 0, 0, .45), 0 0 0 7px rgba(242, 249, 239, .035);
+      transform: rotate(2deg);
+    }
+
+    .phone-top { height: 34px; display: flex; align-items: center; justify-content: center; }
+    .speaker { width: 58px; height: 5px; border-radius: 8px; background: #2a362d; }
+    .app-head { display: flex; align-items: center; justify-content: space-between; padding: 11px 18px 17px; }
+    .app-title { font-size: 20px; font-weight: 760; letter-spacing: -.7px; }
+    .app-title span { color: var(--green); }
+    .compose { display: grid; width: 31px; height: 31px; place-items: center; border: 1px solid var(--line); border-radius: 11px; color: var(--green); font-size: 21px; font-weight: 300; }
+    .search { margin: 0 16px 16px; padding: 10px 12px; border: 1px solid rgba(235, 245, 232, .07); border-radius: 11px; color: #778379; background: #19231b; font-size: 10px; }
+    .search span { margin-right: 7px; font-size: 13px; }
+    .section-label { padding: 0 18px 8px; color: #879389; font-size: 9px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
+
+    .chat-row { display: flex; align-items: center; gap: 11px; padding: 10px 17px; }
+    .avatar { position: relative; display: grid; flex: 0 0 39px; width: 39px; height: 39px; place-items: center; border-radius: 14px; color: #172119; background: #b9d1a2; font-size: 12px; font-weight: 750; }
+    .avatar.purple { color: #f1e8ff; background: #715b91; }
+    .avatar.orange { color: #271b11; background: #e6a976; }
+    .avatar.blue { color: #10232a; background: #85b8c0; }
+    .online { position: absolute; right: -2px; bottom: -1px; width: 10px; height: 10px; border: 2px solid #111a14; border-radius: 50%; background: var(--green); }
+    .chat-copy { min-width: 0; flex: 1; }
+    .chat-name { overflow: hidden; color: #edf2eb; font-size: 11px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-message { overflow: hidden; margin-top: 4px; color: #89968b; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-time { align-self: flex-start; padding-top: 2px; color: #758176; font-size: 8px; }
+    .divider { height: 1px; margin-left: 67px; background: rgba(235, 245, 232, .06); }
+    .phone-bottom { display: flex; justify-content: space-around; margin-top: 10px; padding: 12px 9px 18px; border-top: 1px solid rgba(235, 245, 232, .07); color: #829084; font-size: 8px; }
+    .phone-bottom b { color: var(--green); font-weight: 650; }
+
+    .info {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .info article { padding: 28px 29px 30px 0; }
+    .info article + article { padding-left: 29px; border-left: 1px solid var(--line); }
+    .info h2 { margin: 0 0 9px; font-size: 14px; font-weight: 680; }
+    .info p { max-width: 280px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    .info-icon { margin-bottom: 14px; color: var(--green); }
+    .info-icon svg { width: 20px; height: 20px; }
+
+    footer { display: flex; justify-content: space-between; gap: 20px; padding: 24px 0 30px; color: #859186; font-size: 11px; }
+    footer strong { color: #b8c4b8; font-weight: 600; }
+
+    /* A clean, light product style without borrowing another company's branding. */
+    :root {
+      color-scheme: light;
+      --bg: #f7f9fc;
+      --panel: #fff;
+      --panel-light: #edf2fa;
+      --text: #202b3c;
+      --muted: #68758a;
+      --green: #2563eb;
+      --line: #e4e9f1;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    }
+
+    .topbar { border-bottom-color: var(--line); }
+    .brand-mark { border-radius: 12px; background: #e8efff; color: #2456c9; }
+    .brand span span, h1 em, .app-title span { color: #2563eb; }
+    nav { color: #536176; }
+    nav a:hover { color: #2563eb; }
+    .status { border-color: #dce6fa; color: #35558e; background: #eef4ff; }
+    .status-dot { background: #4385f5; box-shadow: none; }
+    .eyebrow { color: #3569cf; }
+    .eyebrow::before { background: #7ca3f2; }
+    .intro { color: #5d6b80; }
+    .hero-note { color: #34445a; }
+    .note-icon { border-color: #dce5f1; color: #3269d1; background: #fff; }
+    .hero-note span:last-child { color: #748197; }
+    .action-primary { color: #fff; }
+    .preview-glow { background: rgba(96, 142, 230, .13); }
+    .preview-label { border-color: #e1e7f0; color: #526179; background: rgba(255, 255, 255, .9); }
+    .phone {
+      border-color: #dce3ed;
+      border-radius: 34px;
+      background: #fff;
+      box-shadow: 0 30px 80px rgba(37, 61, 100, .15), 0 0 0 7px rgba(255, 255, 255, .75);
+      transform: none;
+    }
+    .speaker { background: #d8dee8; }
+    .compose { border-color: #e4e9f1; color: #2563eb; background: #f5f8ff; }
+    .search { border-color: #e7ebf2; color: #78859a; background: #f4f6fa; }
+    .section-label { color: #78859a; }
+    .avatar { color: #224d9c; background: #dbe8ff; }
+    .avatar.purple { color: #6238a3; background: #eee3ff; }
+    .avatar.orange { color: #92551a; background: #ffecd7; }
+    .avatar.blue { color: #176a78; background: #d7f0f3; }
+    .online { border-color: #fff; background: #31a879; }
+    .chat-name { color: #28364b; }
+    .chat-message { color: #758197; }
+    .chat-time { color: #8792a3; }
+    .divider { background: #edf0f5; }
+    .phone-bottom { border-top-color: #edf0f5; color: #718097; background: #fff; }
+    .phone-bottom b { color: #2563eb; }
+    .info { border-color: var(--line); }
+    .info article + article { border-left-color: var(--line); }
+    .info h2 { color: #26354a; }
+    .info p { color: #68758a; }
+    .info-icon { color: #3269d1; }
+    footer { color: #78859a; }
+    footer strong { color: #38475d; }
+
+    @media (max-width: 760px) {
+      .page { width: min(calc(100% - 32px), 560px); }
+      .topbar { height: auto; min-height: 72px; flex-wrap: wrap; gap: 0 12px; padding-top: 12px; }
+      nav { display: flex; order: 3; width: 100%; justify-content: space-around; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 12px; }
+      .status { margin-left: auto; padding: 8px 10px; font-size: 11px; }
+      .hero { grid-template-columns: 1fr; gap: 12px; padding: 38px 0 34px; }
+      h1 { max-width: 520px; font-size: clamp(40px, 11vw, 58px); letter-spacing: -2.8px; }
+      .intro { font-size: 15px; }
+      .hero-actions { display: grid; grid-template-columns: 1fr 1fr; }
+      .action-link { padding: 0 10px; font-size: 11px; }
+      .preview-area { min-height: 0; margin-top: 3px; padding-top: 39px; }
+      .preview-label { top: 0; right: 50%; white-space: nowrap; transform: translateX(50%); }
+      .phone { width: min(272px,100%); transform: none; }
+      .info { grid-template-columns: 1fr; }
+      .info article, .info article + article { padding: 21px 0; border-left: 0; }
+      .info article + article { border-top: 1px solid var(--line); }
+      .info-icon { margin-bottom: 9px; }
+      footer { flex-direction: column; padding-top: 20px; }
+    }
+
+    @media (max-width: 380px) {
+      .page { width: calc(100% - 24px); }
+      nav { justify-content: space-between; gap: 8px; font-size: 11px; }
+      .hero { padding-top: 30px; }
+      h1 { font-size: clamp(38px, 11vw, 44px); letter-spacing: -2.5px; }
+      .preview-area { padding-top: 35px; }
+      .preview-glow { width:280px; height:280px; }
+      .phone { min-height: 460px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="FSChat, úvodní stránka">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M5 6.8A2.8 2.8 0 0 1 7.8 4h8.4A2.8 2.8 0 0 1 19 6.8v5.4a2.8 2.8 0 0 1-2.8 2.8h-4.1L7 19v-4.2a2.8 2.8 0 0 1-2-2.6V6.8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M8.5 9.5h7M8.5 12h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span>FS<span>Chat</span></span>
+      </a>
+      <nav aria-label="Hlavní navigace">
+        <a href="#jak-to-funguje">Jak to funguje</a>
+        <a href="#soukromi">Soukromí</a>
+      </nav>
+      <div class="status"><span class="status-dot" aria-hidden="true"></span>Webová beta</div>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="headline">
+        <div>
+          <div class="eyebrow">Zprávy podle jména</div>
+          <h1 id="headline">Najděte se a pište si <em>podle jména.</em></h1>
+          <p class="intro">FSChat je webový chat pro přímé zprávy. Najděte známé podle uživatelského jména, vytvořte si profil a pište si bez hledání v telefonních kontaktech.</p>
+          <div class="hero-actions">
+            <a class="action-link action-primary" href="/app.html">
+              Otevřít aplikaci
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+            <a class="action-link action-secondary" href="/signup.html">Vytvořit účet</a>
+          </div>
+          <div class="hero-note">
+            <span class="note-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 3 19 6v5c0 4.5-2.9 7.7-7 10-4.1-2.3-7-5.5-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <span>Účty schvaluje správce</span>
+            <span>· nové účty čekají na schválení</span>
+          </div>
+        </div>
+
+        <div class="preview-area" aria-label="Ukázka vzhledu aplikace FSChat">
+          <div class="preview-glow" aria-hidden="true"></div>
+          <div class="preview-label">Náhled aplikace</div>
+          <div class="phone">
+            <div class="phone-top"><span class="speaker"></span></div>
+            <div class="app-head">
+              <div class="app-title">FS<span>Chat</span></div>
+              <div class="compose" aria-hidden="true">+</div>
+            </div>
+            <div class="search"><span aria-hidden="true">⌕</span>Hledat podle jména...</div>
+            <div class="section-label">Zprávy</div>
+            <div class="chat-row">
+              <div class="avatar">JK<span class="online"></span></div>
+              <div class="chat-copy"><div class="chat-name">@jan_k</div><div class="chat-message">Tak platí, napíšu ti později 🙂</div></div>
+              <div class="chat-time">12:42</div>
+            </div>
+            <div class="divider"></div>
+            <div class="chat-row">
+              <div class="avatar purple">M</div>
+              <div class="chat-copy"><div class="chat-name">@misa.nov</div><div class="chat-message">Poslala jsem ti fotku</div></div>
+              <div class="chat-time">11:18</div>
+            </div>
+            <div class="divider"></div>
+            <div class="chat-row">
+              <div class="avatar orange">T</div>
+              <div class="chat-copy"><div class="chat-name">@tomik</div><div class="chat-message">Díky moc!</div></div>
+              <div class="chat-time">Včera</div>
+            </div>
+            <div class="divider"></div>
+            <div class="chat-row">
+              <div class="avatar blue">A</div>
+              <div class="chat-copy"><div class="chat-name">@anička_7</div><div class="chat-message">Ahoj, jak se máš?</div></div>
+              <div class="chat-time">Po</div>
+            </div>
+            <div class="phone-bottom"><b>Zprávy</b><span>Kontakty</span><span>Profil</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="info" id="jak-to-funguje" aria-label="Jak bude FSChat fungovat">
+        <article>
+          <div class="info-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4.5 4.5M8 10.8h5.6M10.8 8v5.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div>
+          <h2>Najděte se podle jména</h2>
+          <p>Najděte ostatní podle uživatelského jména, ne prohledáváním telefonního seznamu.</p>
+        </article>
+        <article>
+          <div class="info-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.3" stroke="currentColor" stroke-width="1.7"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0M18 5.5a3 3 0 0 1 0 5.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div>
+          <h2>Profil podle vás</h2>
+          <p>Profil obsahuje zobrazované jméno, uživatelské jméno a volitelnou fotku. Nové účty musí před chatováním schválit správce.</p>
+        </article>
+        <article id="soukromi">
+          <div class="info-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="5" y="10" width="14" height="11" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div>
+          <h2>Na rovinu o soukromí</h2>
+          <p>Zprávy nejsou end-to-end šifrované. Správci mohou podle pravidel služby zobrazit obsah chatů a jejich přístupy se zaznamenávají do auditu.</p>
+        </article>
+      </section>
+    </main>
+
+    <footer>
+      <span><strong>FSChat</strong> · chat podle jména</span>
+      <span>Webová beta · zprávy nejsou end-to-end šifrované.</span>
+    </footer>
+  </div>
+</body>
+</html>

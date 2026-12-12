@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f9fc">
+  <meta name="description" content="Vytvoření profilu ve FSChat. Nové účty vyžadují schválení administrátorem.">
+  <title>Vytvořit profil — FSChat</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --blue: #2563eb;
+      --ink: #202b3c;
+      --muted: #68758a;
+      --line: #e4e9f1;
+      --surface: #fff;
+      --canvas: #f7f9fc;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      padding: 24px;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(ellipse at 50% 10%, #edf3ff 0, transparent 48%), var(--canvas);
+      color: var(--ink);
+      font-family: Inter, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input { font: inherit; }
+    a { color: inherit; text-decoration: none; }
+
+    .card { width: min(100%, 520px); padding: 34px; border: 1px solid #e8edf4; border-radius: 24px; background: var(--surface); box-shadow: 0 20px 70px rgba(38, 57, 91, .08); }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 750; letter-spacing: -.5px; }
+    .brand-icon { display: grid; width: 35px; height: 35px; place-items: center; border-radius: 12px; color: #2456c9; background: #e8efff; }
+    .brand-icon svg { width: 20px; height: 20px; }
+    .brand-name span { color: var(--blue); }
+    .eyebrow { margin: 26px 0 8px; color: #3569cf; font-size: 10px; font-weight: 750; letter-spacing: 1.2px; text-transform: uppercase; }
+    h1 { margin: 0; font-size: 29px; letter-spacing: -1px; }
+    .lead { margin: 10px 0 24px; color: var(--muted); font-size: 13px; line-height: 1.65; }
+
+    .photo-row { display: flex; align-items: center; gap: 15px; margin-bottom: 22px; }
+    .photo {
+      display: grid;
+      width: 76px;
+      height: 76px;
+      flex: 0 0 76px;
+      place-items: center;
+      overflow: hidden;
+      border: 1px dashed #cbd6e6;
+      border-radius: 24px;
+      background: #f4f7fc;
+      color: #8390a3;
+      font-size: 25px;
+    }
+
+    .photo img { width: 100%; height: 100%; object-fit: cover; }
+    .photo-copy { display: grid; gap: 6px; }
+    .photo-copy strong { font-size: 12px; }
+    .photo-copy span { color: var(--muted); font-size: 10px; }
+    .upload { display: inline-flex; width: fit-content; align-items: center; gap: 6px; color: var(--blue); font-size: 11px; font-weight: 680; cursor: pointer; }
+    .upload input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+    .upload:focus-within { outline: 2px solid #91b3fa; outline-offset: 3px; border-radius: 2px; }
+
+    .field { display: grid; gap: 7px; margin: 15px 0; }
+    .field label { color: #34445a; font-size: 11px; font-weight: 680; }
+    .field input {
+      width: 100%;
+      height: 43px;
+      padding: 0 12px;
+      border: 1px solid #dfe6f0;
+      border-radius: 11px;
+      outline: 0;
+      background: #fff;
+      color: var(--ink);
+      font-size: 12px;
+    }
+
+    .field input:focus { border-color: #9db9f4; box-shadow: 0 0 0 3px rgba(37, 99, 235, .08); }
+    .field small { color: #8490a2; font-size: 10px; }
+    .terms {
+      margin: 20px 0 13px;
+      padding: 14px;
+      border: 1px solid #dce7fb;
+      border-radius: 14px;
+      background: #f5f8ff;
+    }
+
+    .terms strong { display: block; margin-bottom: 6px; color: #294d8d; font-size: 11px; }
+    .terms p { margin: 0; color: #51617a; font-size: 11px; line-height: 1.6; }
+    .terms a { color: #245bc7; font-weight: 680; text-decoration: underline; text-underline-offset: 2px; }
+    .consent { display: flex; align-items: flex-start; gap: 9px; margin: 13px 0 18px; color: #536176; font-size: 10px; line-height: 1.5; }
+    .consent input { width: 15px; height: 15px; flex: 0 0 15px; margin: 1px 0 0; accent-color: var(--blue); }
+    .submit {
+      width: 100%;
+      height: 45px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--blue);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .submit:hover { background: #174fc6; }
+    .demo-note { margin: 13px 0 0; color: #8792a3; font-size: 10px; line-height: 1.6; text-align: center; }
+    .message { display: none; margin-top: 15px; padding: 13px; border-radius: 12px; background: #edf8f1; color: #246842; font-size: 11px; line-height: 1.55; }
+    .message.visible { display: block; }
+    .back { display: block; margin-top: 20px; color: #65738a; font-size: 11px; text-align: center; }
+    .back:hover { color: var(--blue); }
+
+    @media (max-width: 500px) {
+      body {
+        padding: max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+      }
+      .card { padding: 23px 18px; border-radius: 20px; }
+      .photo-row { gap: 12px; }
+      .photo { width: 66px; height: 66px; flex-basis: 66px; border-radius: 20px; }
+      .field input { font-size: 16px; }
+      .terms { padding: 12px; }
+      .consent { font-size: 11px; }
+      h1 { font-size: 26px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <a class="brand" href="./app.html" aria-label="FSChat — zpět do aplikace">
+      <span class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M5 6.8A2.8 2.8 0 0 1 7.8 4h8.4A2.8 2.8 0 0 1 19 6.8v5.4a2.8 2.8 0 0 1-2.8 2.8h-4.1L7 19v-4.2a2.8 2.8 0 0 1-2-2.6V6.8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 9.5h7M8.5 12h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </span>
+      <span class="brand-name">FS<span>Chat</span></span>
+    </a>
+
+    <div class="eyebrow">Vytvoření účtu</div>
+    <h1>Začněme vaším profilem</h1>
+    <p class="lead">Vyberte si uživatelské jméno a nastavte profilovku. Po odeslání musí váš účet schválit administrátor. Do té doby se do chatu nedostanete ani nemůžete posílat zprávy.</p>
+
+    <form id="signup-form">
+      <div class="photo-row">
+        <div class="photo" id="photo-preview" aria-label="Náhled profilové fotky">+</div>
+        <div class="photo-copy">
+          <strong>Profilová fotka <span style="font-weight:400;color:#8792a3">(nepovinná)</span></strong>
+          <span>JPG, PNG nebo WebP · maximálně 2 MB</span>
+          <label class="upload">Vybrat fotku<input id="photo-input" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="display-name">Zobrazované jméno</label>
+        <input id="display-name" name="displayName" type="text" maxlength="40" autocomplete="name" placeholder="Například Jana Nováková" required>
+      </div>
+
+      <div class="field">
+        <label for="username">Uživatelské jméno</label>
+        <input id="username" name="username" type="text" minlength="3" maxlength="24" pattern="[A-Za-z0-9._]+" autocomplete="username" placeholder="např. jana_novakova" aria-describedby="username-hint" required>
+        <small id="username-hint">3–24 znaků: písmena bez diakritiky, čísla, tečka nebo podtržítko.</small>
+      </div>
+
+      <div class="field">
+        <label for="password">Heslo</label>
+        <input id="password" name="password" type="password" minlength="6" autocomplete="new-password" placeholder="Alespoň 6 znaků" required>
+        <small>Heslo se odešle serveru při registraci a uloží se jako odvozený hash, ne do cookies.</small>
+      </div>
+
+      <div class="terms">
+        <strong>Důležité o soukromí</strong>
+        <p>Zprávy nejsou end-to-end šifrované. Administrátoři mohou podle pravidel služby prohlížet obsah chatů; každé prohlédnutí se zaznamená do auditu.</p>
+      </div>
+
+      <label class="consent" for="terms-accept">
+        <input id="terms-accept" name="terms" type="checkbox" required>
+        <span>Rozumím, že nový účet musí před posíláním zpráv schválit administrátor, a souhlasím s uvedenými pravidly přístupu ke zprávám.</span>
+      </label>
+
+      <button class="submit" type="submit">Odeslat žádost o účet</button>
+      <div class="message" id="form-message" role="status"></div>
+      <p class="demo-note">Vývojová verze · přístupy administrátorů se zaznamenávají do auditu</p>
+    </form>
+
+    <a class="back" href="./app.html">Zpět do aplikace</a>
+  </main>
+
+  <script src="/signup-client.js" defer></script>
+</body>
+</html>
