@@ -4,132 +4,544 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f9fc">
-  <meta name="description" content="FSChat — chat podle uživatelského jména.">
-  <title>FSChat — aplikace</title>
+  <meta name="description" content="FSChat — chatovací aplikace pro schválené uživatele.">
+  <title>FSChat — chat</title>
   <style>
-    :root { color-scheme: light; --blue:#2563eb; --blue-pale:#edf3ff; --ink:#202b3c; --muted:#78859a; --line:#e8edf4; --canvas:#f7f9fc; }
-    * { box-sizing:border-box; }
-    body { min-width:320px; height:100vh; height:100dvh; margin:0; overflow:hidden; background:var(--canvas); color:var(--ink); font-family:Inter,"Segoe UI",ui-sans-serif,system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
-    button,input,textarea { font:inherit; }
-    button { color:inherit; }
-    .app { display:grid; width:min(1440px,100%); height:min(900px,100vh); height:min(900px,100dvh); min-height:540px; grid-template-columns:310px minmax(0,1fr); margin:0 auto; overflow:hidden; background:#fff; box-shadow:0 16px 70px rgba(38,57,91,.08); }
-    .sidebar { display:flex; min-width:0; flex-direction:column; border-right:1px solid var(--line); background:#fff; }
-    .side-head,.conversation-head { display:flex; height:76px; flex:0 0 76px; align-items:center; justify-content:space-between; padding:0 21px; border-bottom:1px solid var(--line); }
-    .brand { display:flex; align-items:center; gap:10px; color:var(--ink); font-size:19px; font-weight:750; letter-spacing:-.6px; text-decoration:none; }
-    .brand-icon { display:grid; width:35px; height:35px; place-items:center; border-radius:12px; color:#2456c9; background:#e8efff; }
-    .brand-icon svg { width:20px; height:20px; }
-    .brand-name span { color:var(--blue); }
-    .icon-button { display:grid; width:38px; height:38px; place-items:center; border:0; border-radius:13px; background:transparent; color:#617088; cursor:pointer; }
-    .icon-button:hover { background:#f1f4f9; color:var(--blue); }
-    .icon-button svg { width:19px; height:19px; }
-    .side-label { padding:21px 20px 10px; color:#8792a3; font-size:10px; font-weight:750; letter-spacing:1.1px; text-transform:uppercase; }
-    .search-wrap { position:relative; margin:0 16px 11px; }
-    .search-icon { position:absolute; top:11px; left:13px; width:16px; height:16px; color:#8490a2; pointer-events:none; }
-    .search { width:100%; height:39px; padding:0 12px 0 38px; border:1px solid var(--line); border-radius:12px; outline:0; background:#f7f9fc; color:var(--ink); font-size:12px; }
-    .search:focus { border-color:#aac3fb; box-shadow:0 0 0 3px rgba(37,99,235,.09); }
-    .chat-list { flex:1; overflow:auto; padding:0 9px 12px; }
-    .chat-item { display:flex; width:100%; align-items:center; gap:12px; padding:12px 11px; border:0; border-radius:14px; background:transparent; text-align:left; cursor:pointer; }
-    .chat-item:hover { background:#f7f9fc; }
-    .chat-item.active { background:var(--blue-pale); }
-    .avatar { position:relative; display:grid; width:43px; height:43px; flex:0 0 43px; place-items:center; overflow:hidden; border-radius:15px; background:#dce8ff; color:#2755a2; font-size:13px; font-weight:720; }
-    .avatar img { width:100%; height:100%; object-fit:cover; }
-    .item-copy { min-width:0; flex:1; }
-    .item-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-    .item-name { overflow:hidden; color:#26354a; font-size:12px; font-weight:680; text-overflow:ellipsis; white-space:nowrap; }
-    .item-time { flex:0 0 auto; color:#8b96a7; font-size:9px; }
-    .item-preview { overflow:hidden; margin-top:5px; color:#7a879a; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
-    .profile { display:flex; align-items:center; gap:11px; padding:15px 19px; border-top:1px solid var(--line); }
-    .profile .avatar { width:37px; height:37px; flex-basis:37px; border-radius:13px; background:#e9edfa; color:#485c8c; }
-    .profile-copy { min-width:0; }
-    .profile-name { font-size:11px; font-weight:680; }
-    .profile-handle { margin-top:3px; color:var(--muted); font-size:10px; }
-    .profile-setup { display:inline-block; margin-top:5px; color:var(--blue); font-size:9px; font-weight:680; text-decoration:none; }
-    .profile-action { margin-left:auto; }
-    .conversation { display:flex; min-width:0; flex-direction:column; background:#fff; }
-    .mobile-back { display:none; }
-    .conversation-head { padding:0 27px; }
-    .person { display:flex; min-width:0; align-items:center; gap:12px; }
-    .person .avatar { width:41px; height:41px; flex-basis:41px; }
-    .person-name { color:#25344a; font-size:13px; font-weight:720; }
-    .person-state { margin-top:4px; color:#77859a; font-size:10px; }
-    .messages { display:flex; min-height:0; flex:1; flex-direction:column; gap:17px; overflow-y:auto; padding:28px clamp(18px,6vw,82px); background:radial-gradient(ellipse at 50% 43%,rgba(243,247,253,.65),transparent 55%),#fff; }
-    .empty-chat { max-width:360px; align-self:center; margin:auto; color:#7a879a; font-size:12px; line-height:1.6; text-align:center; }
-    .day-label { align-self:center; margin:0 0 2px; padding:6px 11px; border:1px solid #edf0f5; border-radius:999px; background:#fff; color:#7c899c; font-size:9px; }
-    .message { display:flex; max-width:min(76%,430px); flex-direction:column; align-items:flex-start; gap:5px; }
-    .message.mine { align-self:flex-end; align-items:flex-end; }
-    .message-content { padding:11px 14px; border:1px solid #edf0f5; border-radius:5px 16px 16px; background:#f2f5f9; color:#34445a; font-size:12px; line-height:1.55; overflow-wrap:anywhere; white-space:pre-wrap; }
-    .message.mine .message-content { border-color:#3471ec; border-radius:16px 5px 16px 16px; background:var(--blue); color:#fff; }
-    .message-time { padding:0 3px; color:#8b96a7; font-size:9px; }
-    .composer-wrap { padding:14px clamp(16px,5vw,65px) 18px; border-top:1px solid var(--line); background:#fff; }
-    .composer { display:flex; align-items:flex-end; gap:9px; padding:8px 9px 8px 14px; border:1px solid #e2e8f0; border-radius:17px; background:#fff; box-shadow:0 4px 16px rgba(30,55,96,.035); }
-    .composer:focus-within { border-color:#a9c2f5; box-shadow:0 0 0 3px rgba(37,99,235,.07); }
-    .composer textarea { width:100%; max-height:110px; min-height:35px; resize:none; padding:9px 0 5px; border:0; outline:0; background:transparent; color:var(--ink); font-size:12px; line-height:1.5; }
-    .send { display:grid; width:36px; height:36px; flex:0 0 36px; place-items:center; border:0; border-radius:12px; background:var(--blue); color:#fff; cursor:pointer; }
-    .send svg { width:17px; height:17px; }
-    .disclaimer { margin:9px 4px 0; color:#929cad; font-size:9px; text-align:center; }
-    .notice { position:fixed; z-index:4; top:14px; left:50%; width:min(620px,calc(100% - 24px)); padding:12px 16px; border:1px solid #e2e8f0; border-radius:13px; background:#fff; box-shadow:0 9px 30px rgba(38,57,91,.12); color:#34445a; font-size:12px; line-height:1.5; transform:translateX(-50%); }
-    .auth-cover { position:fixed; z-index:5; inset:0; display:grid; place-items:center; padding:20px; background:rgba(32,43,60,.2); backdrop-filter:blur(4px); }
-    .auth-card,.dialog-card { width:min(100%,420px); padding:25px; border:1px solid var(--line); border-radius:20px; background:#fff; box-shadow:0 22px 80px rgba(30,45,75,.18); }
-    .auth-card h1,.dialog-card h2 { margin:0 0 8px; font-size:22px; letter-spacing:-.5px; }
-    .auth-card p,.dialog-card p { color:var(--muted); font-size:12px; line-height:1.6; }
-    .auth-card label,.dialog-card label { display:grid; gap:6px; margin:13px 0; color:#34445a; font-size:11px; font-weight:650; }
-    .auth-card input,.dialog-card input { height:41px; padding:0 11px; border:1px solid #dfe6f0; border-radius:10px; outline:0; font-size:12px; }
-    .primary { width:100%; min-height:42px; margin-top:8px; border:0; border-radius:11px; background:var(--blue); color:white; font-size:12px; font-weight:700; cursor:pointer; }
-    .text-link { color:var(--blue); }
-    .auth-error { min-height:18px; color:#b42318!important; }
-    .dialog-cover { position:fixed; z-index:6; inset:0; display:grid; place-items:center; padding:20px; background:rgba(32,43,60,.22); }
-    .dialog-list { display:grid; gap:7px; max-height:260px; overflow:auto; margin-top:10px; }
-    .dialog-result { padding:10px; border:1px solid var(--line); border-radius:10px; background:#fff; text-align:left; cursor:pointer; }
-    .dialog-result:hover { background:var(--blue-pale); }
-    .admin-link { display:block; margin-top:6px; color:var(--blue); font-size:10px; text-decoration:none; }
-    [hidden] { display:none!important; }
-    @media(max-width:680px) {
-      body { background:#fff; }
-      .app { display:block; width:100%; height:100vh; height:100dvh; min-height:0; }
-      .sidebar { height:100%; min-height:0; border-right:0; }
-      .conversation { display:none; height:100%; }
-      .app.show-conversation .sidebar { display:none; }
-      .app.show-conversation .conversation { display:flex; }
-      .side-head,.conversation-head { height:66px; flex-basis:66px; padding-top:env(safe-area-inset-top); }
-      .side-label { padding-top:17px; }
-      .chat-list { padding-bottom:20px; }
-      .conversation-head { padding:env(safe-area-inset-top) 13px 0; }
-      .mobile-back { display:grid; flex:0 0 38px; margin-left:-5px; }
-      .person { flex:1; }
-      .messages { padding:20px 15px; }
-      .message { max-width:84%; }
-      .composer-wrap { padding:11px 12px max(14px,env(safe-area-inset-bottom)); }
-      .disclaimer { font-size:8px; }
-      .profile { padding-bottom:max(15px,env(safe-area-inset-bottom)); }
+    :root {
+      color-scheme: light;
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --panel-2: #f8faff;
+      --ink: #1e293b;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --accent-ink: #ffffff;
+      --msg-in: #f1f5f9;
+      --msg-in-ink: #1e293b;
+      --msg-out: #2563eb;
+      --msg-out-ink: #ffffff;
+      --danger: #dc2626;
+      --ok: #16a34a;
+      --shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
     }
-    @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; } }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0b101b;
+      --panel: #111827;
+      --panel-2: #162033;
+      --ink: #f1f5f9;
+      --muted: #94a3b8;
+      --line: #243046;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --accent-ink: #ffffff;
+      --msg-in: #1e293b;
+      --msg-in-ink: #e2e8f0;
+      --msg-out: #2563eb;
+      --msg-out-ink: #ffffff;
+      --shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    html[data-theme="green"] {
+      color-scheme: dark;
+      --bg: #050a07;
+      --panel: #09130d;
+      --panel-2: #0d1c13;
+      --ink: #dcfce7;
+      --muted: #6ee79c;
+      --line: #153622;
+      --accent: #22c55e;
+      --accent-hover: #16a34a;
+      --accent-soft: rgba(34, 197, 94, 0.15);
+      --accent-ink: #041108;
+      --msg-in: #0e2217;
+      --msg-in-ink: #bbf7d0;
+      --msg-out: #16a34a;
+      --msg-out-ink: #041108;
+      --shadow: 0 16px 42px rgba(0, 0, 0, 0.65);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    button, input, select { font: inherit; color: inherit; }
+
+    @keyframes msgPopIn {
+      0% {
+        opacity: 0;
+        transform: translateY(14px) scale(0.95);
+      }
+      65% {
+        opacity: 1;
+        transform: translateY(-2px) scale(1.01);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes modalFade {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .shell {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      height: 100vh;
+      max-width: 1440px;
+      margin: 0 auto;
+      background: var(--panel);
+      border-left: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      border-right: 1px solid var(--line);
+      background: var(--panel-2);
+      min-height: 0;
+    }
+
+    .side-top {
+      padding: 16px;
+      border-bottom: 1px solid var(--line);
+      display: grid;
+      gap: 10px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.4px;
+    }
+
+    .brand span { color: var(--accent); }
+
+    .search {
+      width: 100%;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      outline: none;
+    }
+
+    .search:focus { border-color: var(--accent); }
+
+    .list-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: grid;
+      align-content: start;
+      gap: 6px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      padding: 8px 6px 2px;
+    }
+
+    .user-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .user-item:hover {
+      background: var(--accent-soft);
+      transform: translateX(2px);
+    }
+
+    .user-item.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      flex: 0 0 38px;
+      overflow: hidden;
+    }
+
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .user-meta { min-width: 0; flex: 1; }
+    .user-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .my-profile-bar {
+      padding: 12px 14px;
+      border-top: 1px solid var(--line);
+      background: var(--panel);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .my-profile-trigger {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+      padding: 6px 8px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .my-profile-trigger:hover {
+      background: var(--accent-soft);
+      border-color: var(--line);
+    }
+
+    .icon-btn {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+
+    .icon-btn:hover { background: var(--accent-soft); }
+
+    .chat-main {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      min-height: 0;
+    }
+
+    .chat-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--panel);
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .msg {
+      max-width: min(72%, 560px);
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.45;
+      animation: msgPopIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+      word-break: break-word;
+    }
+
+    .msg.in {
+      align-self: flex-start;
+      background: var(--msg-in);
+      color: var(--msg-in-ink);
+      border-bottom-left-radius: 5px;
+    }
+
+    .msg.out {
+      align-self: flex-end;
+      background: var(--msg-out);
+      color: var(--msg-out-ink);
+      border-bottom-right-radius: 5px;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.22);
+    }
+
+    .msg-time {
+      margin-top: 4px;
+      font-size: 10px;
+      opacity: 0.72;
+      text-align: right;
+    }
+
+    .composer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      gap: 10px;
+      background: var(--panel);
+    }
+
+    .composer input {
+      flex: 1;
+      height: 42px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      outline: none;
+    }
+
+    .composer input:focus { border-color: var(--accent); }
+
+    .btn-primary {
+      height: 42px;
+      padding: 0 18px;
+      border-radius: 12px;
+      border: 0;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.2s ease;
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:active { transform: scale(0.97); }
+
+    .auth-box {
+      max-width: 400px;
+      margin: 8vh auto;
+      padding: 28px;
+      border-radius: 20px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      display: grid;
+      gap: 14px;
+    }
+
+    .auth-box input {
+      height: 40px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.65);
+      display: none;
+      place-items: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: grid; }
+
+    .modal {
+      width: min(100%, 460px);
+      padding: 24px;
+      border-radius: 20px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      display: grid;
+      gap: 14px;
+      animation: modalFade 0.2s ease-out both;
+    }
+
+    .modal-field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .modal-field label {
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .modal-field input,
+    .modal-field select {
+      height: 40px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+    }
+
+    .hint { font-size: 11px; color: var(--muted); line-height: 1.45; }
+    .err { font-size: 12px; color: var(--danger); font-weight: 600; }
+    .ok { font-size: 12px; color: var(--ok); font-weight: 600; }
+
+    @media (max-width: 780px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { height: auto; max-height: 42vh; }
+      .chat-main { height: 58vh; }
+    }
   </style>
-  <script src="/app-client.js" defer></script>
 </head>
 <body>
-  <div class="app" id="app">
-    <aside class="sidebar" aria-label="Seznam konverzací">
-      <header class="side-head">
-        <a class="brand" href="/index.html" aria-label="FSChat — úvodní stránka">
-          <span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 6.8A2.8 2.8 0 0 1 7.8 4h8.4A2.8 2.8 0 0 1 19 6.8v5.4a2.8 2.8 0 0 1-2.8 2.8h-4.1L7 19v-4.2a2.8 2.8 0 0 1-2-2.6V6.8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 9.5h7M8.5 12h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-          <span class="brand-name">FS<span>Chat</span></span>
-        </a>
-        <button class="icon-button" id="new-chat-button" type="button" aria-label="Nová zpráva" title="Nová zpráva"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
-      </header>
-      <div class="side-label">Zprávy</div>
-      <label class="search-wrap"><svg class="search-icon" viewBox="0 0 24 24" fill="none"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input class="search" id="search" type="search" placeholder="Filtrovat konverzace..." autocomplete="off" aria-label="Filtrovat konverzace"></label>
-      <div class="chat-list" id="chat-list"></div>
-      <div class="profile">
-        <div class="avatar" id="profile-avatar">?</div>
-        <div class="profile-copy"><div class="profile-name" id="profile-name">Nepřihlášený uživatel</div><div class="profile-handle" id="profile-handle"></div><a class="profile-setup" id="profile-link" href="/signup.html">Vytvořit účet</a><a class="admin-link" id="admin-link" href="/admin.html" hidden>Administrace</a></div>
-        <button class="icon-button profile-action" id="logout-button" type="button" aria-label="Odhlásit se" title="Odhlásit se" hidden><svg viewBox="0 0 24 24" fill="none"><path d="M10 5H5v14h5M14 8l4 4-4 4M8 12h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <div id="auth-screen" class="auth-box" style="display:none;">
+    <div class="brand">FS<span>Chat</span></div>
+    <p class="hint" style="margin:0;">Přihlas se svým schváleným účtem nebo si zažádej o nový.</p>
+    <form id="login-form" style="display:grid;gap:10px;">
+      <input id="login-username" type="text" placeholder="Uživatelské jméno" required>
+      <input id="login-password" type="password" placeholder="Heslo" required>
+      <button class="btn-primary" type="submit">Přihlásit se</button>
+    </form>
+    <div id="login-error" class="err"></div>
+    <div style="display:flex;justify-content:space-between;font-size:12px;">
+      <a href="/signup.html">Vytvořit účet</a>
+      <a href="/admin.html">Administrace</a>
+    </div>
+  </div>
+
+  <div id="app-shell" class="shell" style="display:none;">
+    <aside class="sidebar">
+      <div class="side-top">
+        <div class="brand-row">
+          <div class="brand">FS<span>Chat</span></div>
+          <a href="/admin.html" class="hint">Admin</a>
+        </div>
+        <input id="user-search" class="search" type="search" placeholder="Hledat uživatele...">
+      </div>
+
+      <div class="list-scroll">
+        <div class="section-label">Konverzace</div>
+        <div id="conv-list" style="display:grid;gap:4px;"></div>
+
+        <div class="section-label">Schválení uživatelé</div>
+        <div id="users-list" style="display:grid;gap:4px;"></div>
+      </div>
+
+      <div class="my-profile-bar">
+        <button id="open-profile-btn" type="button" class="my-profile-trigger" title="Nastavení profilu a vzhledu">
+          <div id="my-avatar" class="avatar">?</div>
+          <div class="user-meta">
+            <div id="my-name" class="user-name">Načítám...</div>
+            <div id="my-handle" class="user-sub">@...</div>
+          </div>
+        </button>
+        <button id="logout-btn" type="button" class="icon-btn" title="Odhlásit">Odhlásit</button>
       </div>
     </aside>
-    <main class="conversation" aria-label="Otevřená konverzace">
-      <header class="conversation-head"><button class="icon-button mobile-back" id="mobile-back" type="button" aria-label="Zpět na konverzace" title="Zpět na konverzace"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m15 18-6-6 6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="person"><div class="avatar" id="person-avatar"></div><div><div class="person-name" id="person-name">Vyberte konverzaci</div><div class="person-state" id="person-state"></div></div></div></header>
-      <section class="messages" id="messages" aria-live="polite" aria-label="Zprávy"><div class="empty-chat">Vyhledejte uživatelské jméno nebo začněte novou konverzaci.</div></section>
-      <div class="composer-wrap"><form class="composer" id="composer"><textarea id="message-input" rows="1" aria-label="Napište zprávu" placeholder="Napište zprávu..." maxlength="2000" disabled></textarea><button class="send" type="submit" aria-label="Odeslat zprávu" disabled><svg viewBox="0 0 24 24" fill="none"><path d="m21 3-7.2 18-3.8-7-7-3.8L21 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 14 21 3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></form><div class="disclaimer">Zprávy jsou uloženy na serveru. Oprávněný admin může po souhlasu kontrolovat obsah; přístup se zaznamenává do auditu.</div></div>
+
+    <main class="chat-main">
+      <header class="chat-header">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div id="active-avatar" class="avatar">-</div>
+          <div>
+            <div id="active-name" class="user-name">Vyber uživatele</div>
+            <div id="active-sub" class="user-sub">Klikni vlevo na osobu a pošli zprávu (Enter odešle)</div>
+          </div>
+        </div>
+      </header>
+
+      <div id="messages-list" class="messages"></div>
+
+      <form id="message-form" class="composer">
+        <input id="message-input" type="text" maxlength="2000" placeholder="Napiš zprávu a stiskni Enter..." autocomplete="off" disabled>
+        <button id="send-btn" class="btn-primary" type="submit" disabled>Odeslat</button>
+      </form>
     </main>
   </div>
+
+  <div id="profile-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 id="profile-modal-title" style="margin:0;font-size:18px;">Můj profil a vzhled</h2>
+        <button id="close-profile-btn" type="button" class="icon-btn">Zavřít</button>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div id="modal-avatar" class="avatar" style="width:52px;height:52px;border-radius:16px;">?</div>
+        <div>
+          <label class="icon-btn" style="display:inline-flex;align-items:center;cursor:pointer;">
+            Změnit profilovku
+            <input id="profile-photo-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+          </label>
+          <div class="hint" style="margin-top:4px;">JPG, PNG nebo WebP, max. 2 MB</div>
+        </div>
+      </div>
+
+      <div class="modal-field">
+        <label for="profile-display-name">Zobrazované jméno (1× za 24 hodin)</label>
+        <input id="profile-display-name" type="text" maxlength="40" required>
+        <div id="name-cooldown-info" class="hint"></div>
+      </div>
+
+      <div class="modal-field">
+        <label for="theme-select">Režim vzhledu</label>
+        <select id="theme-select">
+          <option value="system">Podle systému (výchozí)</option>
+          <option value="dark">Černý režim (Dark)</option>
+          <option value="green">Černo-zelený režim (Green)</option>
+        </select>
+        <div class="hint">Výchozí je podle systému; po výběru se uloží pro tento prohlížeč.</div>
+      </div>
+
+      <div id="profile-status" class="hint"></div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button id="save-profile-btn" type="button" class="btn-primary">Uložit změny</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app-client.js" defer></script>
 </body>
 </html>

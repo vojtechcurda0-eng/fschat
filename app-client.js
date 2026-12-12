@@ -1,140 +1,119 @@
-const appEl = document.getElementById("app");
-const chatListEl = document.getElementById("chat-list");
-const searchEl = document.getElementById("search");
-const newChatBtn = document.getElementById("new-chat-button");
-const mobileBackBtn = document.getElementById("mobile-back");
-const logoutBtn = document.getElementById("logout-button");
-const adminLinkEl = document.getElementById("admin-link");
-const profileLinkEl = document.getElementById("profile-link");
-const profileNameEl = document.getElementById("profile-name");
-const profileHandleEl = document.getElementById("profile-handle");
-const profileAvatarEl = document.getElementById("profile-avatar");
-const personNameEl = document.getElementById("person-name");
-const personStateEl = document.getElementById("person-state");
-const personAvatarEl = document.getElementById("person-avatar");
-const messagesEl = document.getElementById("messages");
-const composerEl = document.getElementById("composer");
-const messageInputEl = document.getElementById("message-input");
-const sendBtnEl = composerEl?.querySelector("button[type='submit']");
+const THEME_STORAGE_KEY = "fschat_theme_mode";
+
+function getSystemTheme() {
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function applyThemeMode(mode) {
+  const chosen = mode || "system";
+  localStorage.setItem(THEME_STORAGE_KEY, chosen);
+
+  if (chosen === "system") {
+    const sys = getSystemTheme();
+    if (sys === "dark") {
+      document.documentElement.setAttribute("data-theme", "dark");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+  } else if (chosen === "dark") {
+    document.documentElement.setAttribute("data-theme", "dark");
+  } else if (chosen === "green") {
+    document.documentElement.setAttribute("data-theme", "green");
+  } else {
+    document.documentElement.removeAttribute("data-theme");
+  }
+
+  const select = document.getElementById("theme-select");
+  if (select && select.value !== chosen) {
+    select.value = chosen;
+  }
+}
+
+applyThemeMode(localStorage.getItem(THEME_STORAGE_KEY) || "system");
+
+if (window.matchMedia) {
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if ((localStorage.getItem(THEME_STORAGE_KEY) || "system") === "system") {
+      applyThemeMode("system");
+    }
+  });
+}
 
 let currentUser = null;
+let allUsers = [];
 let conversations = [];
-let activePartner = null;
+let activePartnerId = null;
+let pendingAvatarDataUrl = undefined;
 
-function esc(s) {
-  return String(s || "")
+const authScreen = document.getElementById("auth-screen");
+const appShell = document.getElementById("app-shell");
+const loginForm = document.getElementById("login-form");
+const loginError = document.getElementById("login-error");
+const userSearch = document.getElementById("user-search");
+const convList = document.getElementById("conv-list");
+const usersList = document.getElementById("users-list");
+const messagesList = document.getElementById("messages-list");
+const messageForm = document.getElementById("message-form");
+const messageInput = document.getElementById("message-input");
+const sendBtn = document.getElementById("send-btn");
+
+const myAvatarEl = document.getElementById("my-avatar");
+const myNameEl = document.getElementById("my-name");
+const myHandleEl = document.getElementById("my-handle");
+
+const profileModal = document.getElementById("profile-modal");
+const openProfileBtn = document.getElementById("open-profile-btn");
+const closeProfileBtn = document.getElementById("close-profile-btn");
+const profilePhotoInput = document.getElementById("profile-photo-input");
+const profileDisplayNameInput = document.getElementById("profile-display-name");
+const nameCooldownInfo = document.getElementById("name-cooldown-info");
+const themeSelect = document.getElementById("theme-select");
+const saveProfileBtn = document.getElementById("save-profile-btn");
+const profileStatus = document.getElementById("profile-status");
+const modalAvatarEl = document.getElementById("modal-avatar");
+
+function renderAvatar(el, user) {
+  if (!el) return;
+  if (user && user.avatarUrl) {
+    el.innerHTML = `<img src="${user.avatarUrl}" alt="">`;
+  } else {
+    const label = (user?.displayName || user?.username || "?").trim().charAt(0).toUpperCase() || "?";
+    el.textContent = label;
+  }
+}
+
+function updateMyBar() {
+  if (!currentUser) return;
+  renderAvatar(myAvatarEl, currentUser);
+  myNameEl.textContent = currentUser.displayName;
+  myHandleEl.textContent = `@${currentUser.username}`;
+}
+
+async function api(url, options = {}) {
+  const res = await fetch(url, {
+    headers: { "Content-Type": "application/json" },
+    ...options
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Chyba ${res.status}`);
+  }
+  return data;
+}
+
+function escapeHtml(str) {
+  return String(str)
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 }
 
-function initials(name) {
-  return String(name || "?").trim().slice(0, 2).toUpperCase() || "?";
-}
+function renderSidebar() {
+  const q = userSearch.value.trim().toLowerCase();
 
-function setAvatar(el, user) {
-  if (!el) return;
-  if (user?.avatarUrl) {
-    el.innerHTML = `<img src="${esc(user.avatarUrl)}" alt="${esc(user.displayName)}">`;
-  } else {
-    el.textContent = initials(user?.displayName || user?.username);
-  }
-}
-
-function showLoginModal() {
-  if (document.getElementById("login-modal")) return;
-  const cover = document.createElement("div");
-  cover.id = "login-modal";
-  cover.className = "auth-cover";
-  cover.innerHTML = `
-    <div class="auth-card">
-      <h1>Přihlášení do FSChat</h1>
-      <p>Přihlaste se schváleným účtem nebo si vytvořte nový profil.</p>
-      <form id="app-login-form">
-        <label>Uživatelské jméno<input name="username" required></label>
-        <label>Heslo<input name="password" type="password" required></label>
-        <p class="auth-error" id="app-login-error"></p>
-        <button class="primary" type="submit">Přihlásit se</button>
-      </form>
-      <p style="margin-top:14px;text-align:center">Nemáte účet? <a class="text-link" href="/signup.html">Vytvořit profil</a> · <a class="text-link" href="/admin.html">Administrace</a></p>
-    </div>
-  `;
-  document.body.appendChild(cover);
-
-  document.getElementById("app-login-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const errEl = document.getElementById("app-login-error");
-    errEl.textContent = "";
-    const fd = new FormData(e.currentTarget);
-    const res = await fetch("/api/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        username: fd.get("username"),
-        password: fd.get("password")
-      })
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      errEl.textContent = data.error || "Přihlášení se nezdařilo.";
-      return;
-    }
-    cover.remove();
-    await initApp();
-  });
-}
-
-async function openNewChatModal() {
-  if (!currentUser) return;
-  const cover = document.createElement("div");
-  cover.className = "dialog-cover";
-  cover.innerHTML = `
-    <div class="dialog-card">
-      <h2>Nová konverzace</h2>
-      <p>Vyhledejte uživatele podle jména nebo uživatelského jména.</p>
-      <input id="modal-user-search" placeholder="Hledat uživatele..." style="width:100%;height:40px;padding:0 11px;border:1px solid #dfe6f0;border-radius:10px">
-      <div class="dialog-list" id="modal-user-list">Načítám...</div>
-      <button class="primary" id="close-modal-btn" type="button" style="background:#eef2f7;color:#34445a;margin-top:12px">Zavřít</button>
-    </div>
-  `;
-  document.body.appendChild(cover);
-  document.getElementById("close-modal-btn").addEventListener("click", () => cover.remove());
-
-  const input = document.getElementById("modal-user-search");
-  const list = document.getElementById("modal-user-list");
-
-  async function loadUsers(q = "") {
-    const res = await fetch(`/api/users?q=${encodeURIComponent(q)}`);
-    const data = await res.json();
-    const users = data.users || [];
-    if (!users.length) {
-      list.innerHTML = `<div class="empty-chat">Žádní uživatelé nenalezeni.</div>`;
-      return;
-    }
-    list.innerHTML = users
-      .map(
-        (u) => `<button class="dialog-result" data-id="${esc(u.id)}" type="button">
-          <strong>${esc(u.displayName)}</strong> <span style="color:#68758a">@${esc(u.username)}</span>
-        </button>`
-      )
-      .join("");
-    list.querySelectorAll(".dialog-result").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const chosen = users.find((u) => u.id === btn.dataset.id);
-        cover.remove();
-        if (chosen) await selectPartner(chosen);
-      });
-    });
-  }
-
-  input.addEventListener("input", () => loadUsers(input.value));
-  await loadUsers();
-}
-
-function renderConversations() {
-  const q = (searchEl?.value || "").trim().toLowerCase();
-  const filtered = conversations.filter(
+  convList.innerHTML = "";
+  const filteredConvs = conversations.filter(
     (c) =>
       !q ||
       c.user.displayName.toLowerCase().includes(q) ||
@@ -142,176 +121,289 @@ function renderConversations() {
       (c.lastMessage || "").toLowerCase().includes(q)
   );
 
-  if (!filtered.length) {
-    chatListEl.innerHTML = `<div class="empty-chat" style="padding:20px">Zatím žádné konverzace. Klikněte na + a začněte psát.</div>`;
-    return;
-  }
-
-  chatListEl.innerHTML = filtered
-    .map((c) => {
-      const isActive = activePartner?.id === c.user.id;
-      const timeText = new Date(c.lastMessageAt).toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
-      return `
-        <button class="chat-item ${isActive ? "active" : ""}" data-id="${esc(c.user.id)}" type="button">
-          <div class="avatar">${c.user.avatarUrl ? `<img src="${esc(c.user.avatarUrl)}" alt="">` : esc(initials(c.user.displayName))}</div>
-          <div class="item-copy">
-            <div class="item-top"><span class="item-name">${esc(c.user.displayName)}</span><span class="item-time">${esc(timeText)}</span></div>
-            <div class="item-preview">${esc(c.lastMessage || "")}</div>
-          </div>
-        </button>
-      `;
-    })
-    .join("");
-
-  chatListEl.querySelectorAll(".chat-item").forEach((el) => {
-    el.addEventListener("click", () => {
-      const found = conversations.find((c) => c.user.id === el.dataset.id)?.user;
-      if (found) selectPartner(found);
-    });
-  });
-}
-
-async function loadMessages() {
-  if (!activePartner) return;
-  const res = await fetch(`/api/messages?withUserId=${encodeURIComponent(activePartner.id)}`);
-  if (!res.ok) return;
-  const data = await res.json();
-  const list = data.messages || [];
-
-  if (!list.length) {
-    messagesEl.innerHTML = `<div class="empty-chat">Zatím tu nejsou žádné zprávy. Napište první zprávu uživateli @${esc(activePartner.username)}.</div>`;
-    return;
-  }
-
-  messagesEl.innerHTML = list
-    .map((m) => {
-      const mine = m.senderId === currentUser.id;
-      const timeStr = new Date(m.createdAt).toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
-      return `
-        <div class="message ${mine ? "mine" : ""}">
-          <div class="message-content">${esc(m.text)}</div>
-          <span class="message-time">${esc(timeStr)}</span>
+  if (!filteredConvs.length) {
+    convList.innerHTML = `<div class="hint" style="padding:4px 8px;">Zatím žádné konverzace</div>`;
+  } else {
+    for (const c of filteredConvs) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `user-item ${c.user.id === activePartnerId ? "active" : ""}`;
+      btn.innerHTML = `
+        <div class="avatar">${c.user.avatarUrl ? `<img src="${c.user.avatarUrl}" alt="">` : (c.user.displayName || "?")[0].toUpperCase()}</div>
+        <div class="user-meta">
+          <div class="user-name">${escapeHtml(c.user.displayName)}</div>
+          <div class="user-sub">${escapeHtml(c.lastMessage || "")}</div>
         </div>
       `;
-    })
-    .join("");
-  messagesEl.scrollTop = messagesEl.scrollHeight;
+      btn.addEventListener("click", () => selectPartner(c.user.id));
+      convList.appendChild(btn);
+    }
+  }
+
+  usersList.innerHTML = "";
+  const filteredUsers = allUsers.filter(
+    (u) =>
+      !q ||
+      u.displayName.toLowerCase().includes(q) ||
+      u.username.toLowerCase().includes(q)
+  );
+
+  if (!filteredUsers.length) {
+    usersList.innerHTML = `<div class="hint" style="padding:4px 8px;">Žádní další schválení uživatelé</div>`;
+  } else {
+    for (const u of filteredUsers) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `user-item ${u.id === activePartnerId ? "active" : ""}`;
+      btn.innerHTML = `
+        <div class="avatar">${u.avatarUrl ? `<img src="${u.avatarUrl}" alt="">` : (u.displayName || "?")[0].toUpperCase()}</div>
+        <div class="user-meta">
+          <div class="user-name">${escapeHtml(u.displayName)}</div>
+          <div class="user-sub">@${escapeHtml(u.username)}</div>
+        </div>
+      `;
+      btn.addEventListener("click", () => selectPartner(u.id));
+      usersList.appendChild(btn);
+    }
+  }
 }
 
-async function selectPartner(partner) {
-  activePartner = partner;
-  personNameEl.textContent = partner.displayName;
-  personStateEl.textContent = `@${partner.username}`;
-  setAvatar(personAvatarEl, partner);
-  messageInputEl.disabled = false;
-  sendBtnEl.disabled = false;
-  appEl?.classList.add("show-conversation");
-  renderConversations();
-  await loadMessages();
+async function selectPartner(userId) {
+  activePartnerId = userId;
+  const partner =
+    allUsers.find((u) => u.id === userId) ||
+    conversations.find((c) => c.user.id === userId)?.user;
+
+  document.getElementById("active-name").textContent = partner ? partner.displayName : "Uživatel";
+  document.getElementById("active-sub").textContent = partner ? `@${partner.username}` : "";
+  renderAvatar(document.getElementById("active-avatar"), partner);
+
+  messageInput.disabled = false;
+  sendBtn.disabled = false;
+  messageInput.focus();
+
+  renderSidebar();
+  await loadMessages(userId);
 }
 
-async function refreshConversations() {
-  const res = await fetch("/api/conversations");
-  if (!res.ok) return;
-  const data = await res.json();
-  conversations = data.conversations || [];
-  renderConversations();
+async function loadMessages(partnerId, knownIdsBefore = null) {
+  if (!partnerId) return;
+  const data = await api(`/api/messages?withUserId=${encodeURIComponent(partnerId)}`);
+  const list = data.messages || [];
+
+  const existingIds = new Set([...messagesList.querySelectorAll("[data-msg-id]")].map((el) => el.dataset.msgId));
+  const sameList =
+    list.length === existingIds.size && list.every((m) => existingIds.has(m.id));
+
+  if (sameList) return;
+
+  messagesList.innerHTML = "";
+  for (const m of list) {
+    const isOut = m.senderId === currentUser.id;
+    const div = document.createElement("div");
+    div.className = `msg ${isOut ? "out" : "in"}`;
+    div.dataset.msgId = m.id;
+    if (knownIdsBefore && knownIdsBefore.has(m.id)) {
+      div.style.animation = "none";
+    }
+    const time = m.createdAt
+      ? new Date(m.createdAt).toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })
+      : "";
+    div.innerHTML = `${escapeHtml(m.text)}<div class="msg-time">${time}</div>`;
+    messagesList.appendChild(div);
+  }
+  messagesList.scrollTop = messagesList.scrollHeight;
 }
 
-async function initApp() {
-  const res = await fetch("/api/session");
-  const data = await res.json();
-  currentUser = data.user || null;
+async function refreshSidebarData() {
+  const [uRes, cRes] = await Promise.all([api("/api/users"), api("/api/conversations")]);
+  allUsers = uRes.users || [];
+  conversations = cRes.conversations || [];
+  renderSidebar();
+}
 
-  if (!currentUser) {
-    profileNameEl.textContent = "Nepřihlášený uživatel";
-    profileHandleEl.textContent = "";
-    profileLinkEl.hidden = false;
-    adminLinkEl.hidden = false;
-    logoutBtn.hidden = true;
-    messageInputEl.disabled = true;
-    sendBtnEl.disabled = true;
-    showLoginModal();
+function openProfileModal() {
+  if (!currentUser) return;
+  pendingAvatarDataUrl = undefined;
+  profileDisplayNameInput.value = currentUser.displayName || "";
+  themeSelect.value = localStorage.getItem(THEME_STORAGE_KEY) || "system";
+  profileStatus.textContent = "";
+  profileStatus.className = "hint";
+  renderAvatar(modalAvatarEl, currentUser);
+
+  const cooldownMs = 24 * 60 * 60 * 1000;
+  const lastChange = currentUser.lastNameChangeAt ? new Date(currentUser.lastNameChangeAt).getTime() : 0;
+  if (lastChange && Date.now() - lastChange < cooldownMs) {
+    const hoursLeft = Math.ceil((cooldownMs - (Date.now() - lastChange)) / (60 * 60 * 1000));
+    nameCooldownInfo.textContent = `Jméno bylo nedávno změněno. Další změna bude možná zhruba za ${hoursLeft} h.`;
+  } else {
+    nameCooldownInfo.textContent = "Jméno můžeš změnit jednou za 24 hodin.";
+  }
+
+  profileModal.classList.add("open");
+}
+
+function closeProfileModal() {
+  profileModal.classList.remove("open");
+}
+
+openProfileBtn?.addEventListener("click", openProfileModal);
+closeProfileBtn?.addEventListener("click", closeProfileModal);
+profileModal?.addEventListener("click", (e) => {
+  if (e.target === profileModal) closeProfileModal();
+});
+
+themeSelect?.addEventListener("change", () => {
+  applyThemeMode(themeSelect.value);
+});
+
+profilePhotoInput?.addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) {
+    profileStatus.textContent = "Obrázek je větší než 2 MB.";
+    profileStatus.className = "err";
     return;
   }
-
-  profileNameEl.textContent = currentUser.displayName;
-  profileHandleEl.textContent = `@${currentUser.username}`;
-  setAvatar(profileAvatarEl, currentUser);
-  profileLinkEl.hidden = true;
-  adminLinkEl.hidden = currentUser.role !== "admin";
-  logoutBtn.hidden = false;
-
-  await refreshConversations();
-  if (!activePartner && conversations.length > 0) {
-    await selectPartner(conversations[0].user);
-  }
-}
-
-searchEl?.addEventListener("input", renderConversations);
-newChatBtn?.addEventListener("click", openNewChatModal);
-mobileBackBtn?.addEventListener("click", () => appEl?.classList.remove("show-conversation"));
-
-logoutBtn?.addEventListener("click", async () => {
-  await fetch("/api/logout", { method: "POST" });
-  activePartner = null;
-  conversations = [];
-  await initApp();
+  const reader = new FileReader();
+  reader.onload = () => {
+    pendingAvatarDataUrl = String(reader.result || "");
+    modalAvatarEl.innerHTML = `<img src="${pendingAvatarDataUrl}" alt="">`;
+  };
+  reader.readAsDataURL(file);
 });
 
-composerEl?.addEventListener("submit", async (e) => {
+saveProfileBtn?.addEventListener("click", async () => {
+  profileStatus.textContent = "Ukládám...";
+  profileStatus.className = "hint";
+
+  try {
+    const payload = {
+      displayName: profileDisplayNameInput.value.trim()
+    };
+    if (pendingAvatarDataUrl !== undefined) {
+      payload.avatarDataUrl = pendingAvatarDataUrl;
+    }
+
+    const res = await api("/api/profile", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+
+    currentUser = res.user;
+    updateMyBar();
+    applyThemeMode(themeSelect.value);
+    profileStatus.textContent = "Profil a vzhled uloženy.";
+    profileStatus.className = "ok";
+    setTimeout(closeProfileModal, 500);
+  } catch (err) {
+    profileStatus.textContent = err.message;
+    profileStatus.className = "err";
+  }
+});
+
+loginForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!activePartner || !currentUser) return;
-  const text = messageInputEl.value.trim();
+  loginError.textContent = "";
+  try {
+    const res = await api("/api/login", {
+      method: "POST",
+      body: JSON.stringify({
+        username: document.getElementById("login-username").value.trim(),
+        password: document.getElementById("login-password").value
+      })
+    });
+    currentUser = res.user;
+    await bootChat();
+  } catch (err) {
+    loginError.textContent = err.message;
+  }
+});
+
+document.getElementById("logout-btn")?.addEventListener("click", async () => {
+  await api("/api/logout", { method: "POST" });
+  currentUser = null;
+  appShell.style.display = "none";
+  authScreen.style.display = "grid";
+});
+
+userSearch?.addEventListener("input", renderSidebar);
+
+messageInput?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    if (!sendBtn.disabled && messageInput.value.trim()) {
+      messageForm.requestSubmit();
+    }
+  }
+});
+
+messageForm?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!activePartnerId) return;
+  const text = messageInput.value.trim();
   if (!text) return;
 
-  const res = await fetch("/api/messages", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ recipientId: activePartner.id, text })
-  });
-  if (res.ok) {
-    messageInputEl.value = "";
-    await loadMessages();
-    await refreshConversations();
+  messageInput.value = "";
+  try {
+    const currentIds = new Set([...messagesList.querySelectorAll("[data-msg-id]")].map((el) => el.dataset.msgId));
+    await api("/api/messages", {
+      method: "POST",
+      body: JSON.stringify({ recipientId: activePartnerId, text })
+    });
+    await Promise.all([loadMessages(activePartnerId, currentIds), refreshSidebarData()]);
+  } catch (err) {
+    messageInput.value = text;
+    alert(err.message);
   }
 });
 
-function connectAppEvents() {
+function connectEvents() {
   const es = new EventSource("/api/events");
-
-  es.addEventListener("message", async (e) => {
-    if (!currentUser) return;
+  es.addEventListener("message", async (ev) => {
     try {
-      const payload = JSON.parse(e.data || "{}");
-      const involvesMe =
-        payload.senderId === currentUser.id || payload.recipientId === currentUser.id;
-      if (!involvesMe) return;
-
-      await refreshConversations();
+      const payload = JSON.parse(ev.data || "{}");
+      await refreshSidebarData();
       if (
-        activePartner &&
-        (payload.senderId === activePartner.id || payload.recipientId === activePartner.id)
+        activePartnerId &&
+        (payload.senderId === activePartnerId || payload.recipientId === activePartnerId)
       ) {
-        await loadMessages();
+        const currentIds = new Set([...messagesList.querySelectorAll("[data-msg-id]")].map((el) => el.dataset.msgId));
+        await loadMessages(activePartnerId, currentIds);
       }
-    } catch {
-      // ignorovat chybný payload
-    }
+    } catch {}
   });
 
-  es.addEventListener("user_status", async (e) => {
-    if (!currentUser) return;
+  es.addEventListener("user_status", async () => {
     try {
-      const payload = JSON.parse(e.data || "{}");
-      if (payload.userId === currentUser.id) {
-        await initApp();
+      const s = await api("/api/session");
+      if (s.user) {
+        currentUser = s.user;
+        updateMyBar();
       }
-    } catch {
-      // ignorovat chybný payload
-    }
+      await refreshSidebarData();
+    } catch {}
   });
 }
 
-initApp();
-connectAppEvents();
+async function bootChat() {
+  authScreen.style.display = "none";
+  appShell.style.display = "grid";
+  updateMyBar();
+  await refreshSidebarData();
+  connectEvents();
+}
+
+(async function init() {
+  try {
+    const s = await api("/api/session");
+    if (s.user && s.user.status === "approved") {
+      currentUser = s.user;
+      await bootChat();
+    } else {
+      authScreen.style.display = "grid";
+    }
+  } catch {
+    authScreen.style.display = "grid";
+  }
+})();

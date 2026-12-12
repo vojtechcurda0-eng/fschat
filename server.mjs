@@ -193,7 +193,8 @@ function publicUser(user) {
     avatarUrl: user.avatarUrl || null,
     role: user.role || "user",
     status: user.status || "pending",
-    createdAt: user.createdAt
+    createdAt: user.createdAt,
+    lastNameChangeAt: user.lastNameChangeAt || null
   };
 }
 
@@ -284,7 +285,8 @@ app.post("/api/signup", (req, res) => {
     avatarUrl,
     role: "user",
     status: "pending",
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    lastNameChangeAt: null
   };
 
   db.users.push(newUser);
@@ -403,6 +405,58 @@ app.post("/api/messages", (req, res) => {
   res.status(201).json({ message: msg });
 });
 
+// --- PROFIL (ZMĚNA PROFILOVKY + JMÉNA 1X ZA 24H) ---
+app.post("/api/profile", (req, res) => {
+  const db = loadDb();
+  const me = getCurrentUser(req, db);
+  if (!me || me.status !== "approved") {
+    return res.status(401).json({ error: "Nejste přihlášen." });
+  }
+
+  const user = db.users.find((u) => u.id === me.id);
+  if (!user) {
+    return res.status(404).json({ error: "Uživatel nenalezen." });
+  }
+
+  const hasDisplayName = typeof req.body?.displayName === "string";
+  const hasAvatar = Object.prototype.hasOwnProperty.call(req.body || {}, "avatarDataUrl");
+
+  if (hasDisplayName) {
+    const nextName = req.body.displayName.trim();
+    if (!nextName || nextName.length > 40) {
+      return res.status(400).json({ error: "Zobrazované jméno musí mít 1–40 znaků." });
+    }
+    if (nextName !== user.displayName) {
+      const cooldownMs = 24 * 60 * 60 * 1000;
+      const lastChange = user.lastNameChangeAt ? new Date(user.lastNameChangeAt).getTime() : 0;
+      const diff = Date.now() - lastChange;
+      if (lastChange && diff < cooldownMs) {
+        const hoursLeft = Math.ceil((cooldownMs - diff) / (60 * 60 * 1000));
+        return res.status(429).json({
+          error: `Jméno lze změnit jen jednou za 24 hodin. Zkuste to zhruba za ${hoursLeft} h.`
+        });
+      }
+      user.displayName = nextName;
+      user.lastNameChangeAt = new Date().toISOString();
+    }
+  }
+
+  if (hasAvatar) {
+    try {
+      user.avatarUrl = req.body.avatarDataUrl ? validateAvatarDataUrl(req.body.avatarDataUrl) : null;
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+  }
+
+  saveDb(db);
+  broadcastEvent("user_status", { userId: user.id, status: user.status });
+  res.json({
+    ok: true,
+    user: publicUser(user)
+  });
+});
+
 // --- ADMIN ---
 app.get("/api/admin/state", (req, res) => {
   const db = loadDb();
@@ -461,7 +515,8 @@ app.post("/api/admin/setup", (req, res) => {
     avatarUrl,
     role: "admin",
     status: "approved",
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    lastNameChangeAt: null
   };
 
   db.users.push(admin);
